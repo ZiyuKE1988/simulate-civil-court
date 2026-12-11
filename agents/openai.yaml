@@ -1,0 +1,4 @@
+interface:
+  display_name: "模拟法庭1.0v测试版"
+  short_description: "用策略、庭审、判决、复盘四个入口，由三方独立模拟并引导下一步"
+  default_prompt: "使用 $simulate-civil-court，先用大白话带我完成策略，再由我选择是否庭审，并分阶段交付判决和复盘，每一步说清我该做什么。"

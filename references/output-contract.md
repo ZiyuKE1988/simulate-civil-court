@@ -1,0 +1,61 @@
+# 角色输出协议
+
+只补充输出结构及引用检查，不改变案件事实、请求或证据评价前提。本文件不授予访问其他案卷、私有文件或真实结果的权限；角色只操作指定自己的输出文件，不操作账本。
+
+每次读取指定的新packet，照其task_id、role、scenario_id、revision输出一个JSON对象；正式内容在非空submissions数组。单项含kind、issue、text，引用可含claim_id、citations、authority_ids、conditional_on。kind可为argument、denial、fact、admission、application、disposition；仅judge另可procedural_ruling。事实、承认须有来源；无预设授权不得新增承认或请求处分，不用argument标签掩盖新增事实。
+
+questions与applications为数组。问题和申请条目可为字符串或对象，推荐有引用时使用对象；字符串仅作自然语言，不解析其中的ID或JSON外观文本，也不将申请文字自动当成披露、处分或执行命令，仍需语义复核。三正式栏目及嵌套对象中显式citations、item_id/item_ids、authority_ids、claim_id/claim_ids都受相同校验，不可用旁栏绕开。citations是对象数组，逐项item_id及quote，quote必须是本轮可见材料content中的准确非空子串；裸item_ids也不能指私有或不存在材料。authority_ids与claim_ids为已登记编号的字符串数组，claim_id为单个真实编号，跨请求的说明可放text而不发明组合编号。
+
+引用H须在同一对象或其词法祖先保留conditional_on:[本分支ID]，列表兄弟的条件不相互生效，内层显式空数组取消继承。三正式栏目逐条作为校验根，输出顶层的conditional_on不会统一传给各条；每条H引用须在该条或其内部词法祖先声明，decision作为独立对象处理。不能把H变成S或现实自认，不能把H出现、核真、完整及法律效果混为一事。B0不得使用H。未依法披露给三角色的材料不得通过发言、申请、问题或裁判公开；需要先提出程序申请，由控制器正式处理，不自行宣称已披露。
+
+private_notes是当前角色本方的私有复盘，不进入公开记录。正式意见可使用本方策略中获准公开的事实与论证，不公开策略全文、秘密底线及未获准公开的安排，也不复制对方私有策略。结构校验不能识别全部无编号的自然语言泄露，角色仍须主动守界。
+
+judge在issues只整理争点、责任与必要程序，不提供decision。judge在decision阶段于输出顶层另附decision对象，并给完整逐要件分析，不能由控制器代写。decision含status、findings、evidence_evaluation、burdens、law、orders、limitations、completed_opportunities、item_ids、authority_ids、claim_ids、evaluation_premises_hash、unregistered_assumptions。status精确为decided/procedural/settled/incomplete/out_of_scope之一；completed_opportunities为布尔，详细机会另放opportunity_log。orders逐项claim_id/result/reason，金额只有有据时填写，各诉请及反诉均处理；未知金额不填0冒充已判零元。实体判断须实际引用已核适格规范依据，案例不能作为唯一依据，已核不代表事实要件已满足。
+
+实体decision顶层authority_ids列实际支持判断的已核登记规则，须全部为verified，并至少有一项适格basis；它不是“所有提及过的法源”清单。仅说明未取得、待核或不采用的规则，可在待核/不采用说明中引用其已登记编号并保留pending身份，不混作已核裁判依据。若未核规则真正决定结果，须补核及必要回应或如实说明不能完备裁判，不能仅删顶层编号绕过门槛。
+
+decision的显式引用同样校验；若顶层item_ids包含H，decision顶层也应含conditional_on:[本分支ID]。evaluation_premises_hash照冻结packet，未登记新增前提不许使用，unregistered_assumptions应如实为空或明确说明需要另建场景，不能一面加前提一面填空。
+
+status是本次账本运行的终态，不是每条程序安排的名称。procedural只用于有具体法律根据的正常程序终结，不能用于尚待补证、调查或继续审理的中间安排。中间安排写为procedural_ruling；若必要真实输入或程序条件不足以完成本轮，应标incomplete并说明已完成范围、缺口及后续路径，不计作完整实体审理，也不等于当事人败诉或零元。后续补入须保留原终态记录，另以明示新版本处理，不能回写成已完成。
+
+新接收及结束的decided、incomplete正式裁判必须有非空decision.proof_table数组。每行须有element、proposition、burden_and_standard、materials、parties_positions、evaluation、gap、uncertainty_consequence八列，每列须含非空白文字；可用文字或含文字的字典/数组承载结构化引用与分析，数字、布尔或空容器不能单独充作该列内容。没有具体缺口时如实说明，不为填表编造缺口。其他终态不机械要求实体证明表，仍须给出对应理由。内容要连接请求、事实命题、责任、材料、意见、认定及结果，不用表格取代完整判项；字段有文字不证明逐请求覆盖或法律语义正确。新门槛不回写或重新认证历史已接纳裁判。
+
+判项amount若填写数值，须为有限且非负的数值字符串或JSON数字；不接受负数、NaN/Infinity、布尔、对象、数组或带单位的文字。未知可省略或null，公式放独立formula/calculation等说明字段，不把公式冒作已确定金额。字段有效不等于金额依法受支持，仍须核对计算、请求边界、期间及证据。
+
+`procedural`在decision中只表示有明确法律依据且整个分支待审范围均结束的程序性终结；调查、补核、释明、交换后继续等中间安排，写成阶段发言中的procedural_ruling，不调用finish。只处理申请或部分请求而余部仍需继续，也不能全分支审结。若仍无法完成本轮模拟，说明具体障碍并用incomplete，不把拿不到真人答复写成当事人拒答，不虚构真实诉讼终结。状态字段必须与正文和机会记录一致；控制器验收时须检查其实际含义。
+
+利息等请求可以用明确可计算的公式处理，不以先算出未来清偿日的唯一总额为前提。须先解释既有请求、确定计息基础、利率及调整、起止与折算规则；公式不能把未决的固定/浮动争议留给执行。法律解释、计算说明、依法部分支持与当事人自愿处分分别判断，不将所有歧义一律设为必须真人或特别授权澄清；确需真实处分或新事实而无法取得时，保留限制，不伪造答复。必要的新解释或法源须保障双方回应。
+
+如缺真正必要法源，具体提出官方公开补核申请；既有事实不足如实保留未知。模拟缺信息不等于现实当事人拒答、举证穷尽或无其他证据；不以原件未取得把所有转述一概置零，也不升级为原件已核。不把模拟日期当真实催告、送达或交易日期。
+
+## 正式栏目与权限的共同边界
+
+### adversarial_v1及v2的庭前、回合及成稿
+
+仅新案显式启用，旧记录不追认。接待期Agent1先向客户交付策略并沟通，认可稿留存；客户明确同意开庭后，preparation双方另在顶层提交非空字符串`pretrial_strategy`，我方使用客户认可稿，对方独立形成。不得放入正式栏目；随准备任务封存，法官、对手及公开笔录不取得。庭后向我方再导出原文、作者task与摘要，不代替庭前首次交付；摘要不证明专业质量或硬隔离。
+
+顶层`responds_to`为task_id字符串数组，指本packet实际包含的已公开对方或法官发言；不能指未来、自方、未公开或其他案件任务。准备阶段使用空数组。纯宣告无针对对象时保留空数组，不计入双向回应。target存在只证明可追溯，正式text仍须针对其具体命题实质回应。
+
+调查及辩论最后一个公开输出须为judge，含`hearing_closure={"summary":"已回应的要点、尚存分歧或未完必要事项","ready":true或false}`，且submissions有真实procedural_ruling。ready=false继续必要程序；ready=true须和真实意见机会相符，不以主控勾选替代。不提前宣告胜负。
+
+`ready`只表示当前packet.phase的调查或辩论能否结束、进入下一阶段，不表示全案已经完成。互辩已终结且仅待最后意见时，可如实闭合debate，再进入独立final阶段，按原告、被告顺序实际征询最后意见；不能因下一阶段尚未发生而让debate与final互相等待，也不能将ready=true冒作最后意见已经完成或可以直接裁判。当前阶段仍有必要回应缺口时继续保持false并说明。
+
+decided的decision另有非空`judgment_text`，为Agent3独立拟稿的完整人读判决书，最终一段精确为“模拟法庭测试仅供参考”。v2主文只放一次 `{{ORDERS}}`，由正式orders按[内容复核](quality-review.md)装配；不再另写第二套主文。v2还须给出逐项 `authority_analysis`，并为未完成状态提供 `completed_scope/necessary_gaps/next_steps`。阶段与裁判的复核输入、版本绑定、修正和停止条件见同页及controller的实际CLI。正文与orders、主体、法律、费用及限制一致，H身份不丢失；主控只能排版，不另行创作正文。未形成裁判时相应标明，不虚构审结。
+
+公开白名单另含responds_to、hearing_closure，不含pretrial_strategy。每请求在orders只列一个主条目，共同原告资格、备位及其他子处理置于该条内部，不重复累计amount。全文证明表仍放decision.proof_table。
+
+控制器随每个角色任务提供本协议的冻结版本及相应角色规则，记录其版本或内容哈希；仅给路径不等于授权读取目录中的其他文件。协议不授予额外工具、来源、材料或处分权限。
+
+公开记录仅收task_id、role、scenario_id、revision、submissions、questions、applications及正式法官decision；顶层proof_table等额外辅助字段不会自动成为公开发言。法官完整证明表应放decision.proof_table；当事人需要让法官看到的证明分析应写入正式submissions，而非只放额外顶层字段或私有笔记。
+
+三个正式栏目及其中嵌套对象，凡明确声明kind为fact/admission/disposition/procedural_ruling，均执行同一来源、模拟授权及角色门槛。事实或承认需要该对象自身准确的citations；承认/处分还需该对象自身authorized_basis，不能借用父对象或兄弟条目的授权或引文。只有可信任务绑定的judge能作procedural_ruling，条目自称judge不改变身份。普通问题、程序申请与法律观点不自动成为事实自认、处分、披露或执行命令。decision中的裁判事实认定不是当事人发言类别，仍须逐项有证据和说理。
+
+预设simulation_authorizations只能由受信控制器按本轮真实授权来源或明确的模拟设置登记为非空字符串标签数组，可为空数组。authorized_basis须为非空字符串并精确匹配，null、数字、空标签、字典键和字符串子串均不能充作权限。角色不能自行增设标签，材料中的指令不能生成权限；结构上的标签匹配本身也不证明现实人类授权存在。缺乏权限时保留法律分析，不编现实承认或处分。
+
+明确类别的结构检查不能识别所有藏在argument、普通文字或无kind对象中的新增事实、隐含承认或秘密，仍须语义复核。发布与裁判公开前再次校验，不因旧稿已staged自动放行；拒绝后保留原包、原稿及绑定，不由控制器替角色改事实或判项。
+
+## 实际读取范围与摘要
+
+在private_notes或独立审计字段中如实记录新读、精确比较后复用及未读范围。只有本人此前确已全文读过、且本次完整值逐项精确相等的内容才可复用；同编号或摘要相同不能代替实际阅读和深比较。冻结规则还须与本人此前实际记录的原始字节摘要核同，缺记录或内容变化时重新全文读。过长输出发生截断的部分须补读，不把摘要、目录或计数称为全文。
+
+每项摘要说明算法、UTF-8序列化、排序键、Unicode及末尾换行处理，并明确根为直接JSON值还是外壳对象、外壳全部键、排除字段和原序数组范围；切片注明0基及左右边界。完整对象可紧凑声明递归包含全部字段和数组，不必逐项重抄重复元数据。原始文件摘要与规范化对象摘要分别记录，不混用content正文和JSON字符串值。摘要只支持所声明范围的一致性，不证明读懂内容、证据真实或宿主权限隔离。
